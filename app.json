@@ -5,26 +5,46 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "scheme": "techease",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.techease.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "TechEase needs microphone access for future voice input.",
+        "NSSpeechRecognitionUsageDescription": "TechEase may use speech recognition for voice questions.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "package": "com.techease.app"
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ],
+      "expo-font",
+      "expo-iap",
+      "expo-build-properties"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5d9b0c40-d623-44a5-afef-e1f0afce20f8"
+      }
+    },
+    "owner": "luna_devs"
   }
 }
