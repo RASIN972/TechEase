@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, Text, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RouteProp } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import AnswerCard from '@/components/answer-card';
 import ReadAloudButton from '@/components/read-aloud-button';
 import type { QuestionAnswer } from '@/types/question';
 import { getPlainSpeechText } from '@/utils/format-answer';
+import { capture } from '@/services/analytics-service';
 
 type DetailRoute = RouteProp<{ HistoryDetail: { item: QuestionAnswer } }, 'HistoryDetail'>;
 
@@ -19,6 +20,10 @@ export default function HistoryDetailScreen({ route }: Props) {
   const { item } = route.params;
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    capture('history_item_viewed');
+  }, []);
 
   return (
     <ScrollView

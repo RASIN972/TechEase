@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeColors } from '@/theme/use-theme';
 import { fontSizes, spacing, layout } from '@/theme/tokens';
 import { useSettingsStore } from '@/stores/settings-store';
+import { capture } from '@/services/analytics-service';
 
 const ONBOARDING_STEPS = [
   {
@@ -67,9 +68,13 @@ export default function OnboardingScreen() {
   const finish = useCallback(
     (suggestion?: string) => {
       if (suggestion) setPendingSuggestion(suggestion);
+      capture('onboarding_completed', {
+        suggestion_used: suggestion !== undefined,
+        pages_viewed: page + 1,
+      });
       setOnboardingComplete();
     },
-    [setOnboardingComplete, setPendingSuggestion],
+    [setOnboardingComplete, setPendingSuggestion, page],
   );
 
   const onViewableItemsChanged = useRef(

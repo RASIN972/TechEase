@@ -19,21 +19,35 @@ import { useHistoryStore } from '@/stores/history-store';
 import {
   requestNotificationPermission,
   scheduleDailyTip,
+  cancelDailyTip,
 } from '@/services/notification-service';
+import { useSettingsStore } from '@/stores/settings-store';
 import {
   fetchProSubscriptionProducts,
   openSubscriptionManagement,
   purchaseProSubscription,
+  redeemOfferCode,
   restoreProSubscription,
   userFacingIapError,
 } from '@/services/subscription-service';
+import {
+  PRO_MARKETING_PRICE_MONTHLY,
+  PRO_SUBSCRIPTION_TITLE,
+  PRO_SUBSCRIPTION_LENGTH_LABEL,
+  PRO_SUBSCRIPTION_INCLUDES_EACH_PERIOD,
+  PRO_SUBSCRIPTION_CANCEL_HINT,
+  subscribePrimaryButtonLabel,
+  formatDisplayPriceWithMonthlyPeriod,
+} from '@/constants/subscription';
+import { capture } from '@/services/analytics-service';
 
 export default function SettingsScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
   const isPro = useQuotaStore((s) => s.isPro);
   const clearHistory = useHistoryStore((s) => s.clear);
-  const [tipsEnabled, setTipsEnabled] = useState(false);
+  const tipsEnabled = useSettingsStore((s) => s.dailyTipsEnabled);
+  const setDailyTipsEnabled = useSettingsStore((s) => s.setDailyTipsEnabled);
   const [priceLabel, setPriceLabel] = useState<string | null>(null);
   const [iapBusy, setIapBusy] = useState(false);
 
@@ -64,12 +78,18 @@ export default function SettingsScreen() {
           'Notifications Disabled',
           'Please enable notifications in your device Settings to receive daily tips.',
         );
+        capture('daily_tips_toggled', { enabled: false, permission_granted: false });
         return;
       }
-      await scheduleDailyTip();
+      await scheduleDailyTip({ reset: true });
+      setDailyTipsEnabled(true);
+      capture('daily_tips_toggled', { enabled: true, permission_granted: true });
+    } else {
+      await cancelDailyTip();
+      setDailyTipsEnabled(false);
+      capture('daily_tips_toggled', { enabled: false, permission_granted: null });
     }
-    setTipsEnabled(value);
-  }, []);
+  }, [setDailyTipsEnabled]);
 
   const handleClearHistory = useCallback(() => {
     Alert.alert(
@@ -80,7 +100,10 @@ export default function SettingsScreen() {
         {
           text: 'Clear',
           style: 'destructive',
-          onPress: clearHistory,
+          onPress: () => {
+            clearHistory();
+            capture('history_cleared');
+          },
         },
       ],
     );
@@ -88,6 +111,7 @@ export default function SettingsScreen() {
 
   const handleSubscribe = useCallback(async () => {
     setIapBusy(true);
+    capture('subscription_purchase_started', { source: 'settings' });
     try {
       await purchaseProSubscription();
     } catch (e) {
@@ -110,6 +134,25 @@ export default function SettingsScreen() {
     }
   }, []);
 
+  const handleRedeemCode = useCallback(async () => {
+    setIapBusy(true);
+    capture('offer_code_redemption_started', { source: 'settings' });
+    try {
+      const granted = await redeemOfferCode();
+      if (granted) {
+        Alert.alert(
+          'Pro unlocked',
+          'Your promo code was applied. Enjoy TechEase Pro!',
+        );
+      }
+    } catch (e) {
+      const msg = userFacingIapError(e);
+      if (msg) Alert.alert('Could not redeem code', msg);
+    } finally {
+      setIapBusy(false);
+    }
+  }, []);
+
   const handleManageSubscription = useCallback(async () => {
     try {
       await openSubscriptionManagement();
@@ -119,9 +162,12 @@ export default function SettingsScreen() {
     }
   }, []);
 
-  const subscribeLabel = priceLabel
-    ? `Subscribe — ${priceLabel}`
-    : 'Subscribe to Pro';
+  const subscribeLabel = subscribePrimaryButtonLabel(priceLabel);
+
+  const disclosurePriceLine =
+    priceLabel != null && priceLabel.trim().length > 0
+      ? formatDisplayPriceWithMonthlyPeriod(priceLabel.trim())
+      : PRO_MARKETING_PRICE_MONTHLY;
 
   return (
     <ScrollView
@@ -161,8 +207,7 @@ export default function SettingsScreen() {
 
         <Text style={[styles.footnote, { color: c.secondaryText }]}>
           Pro includes up to 20 questions per day and 90-day history. Billed
-          through your Apple ID. Cancel anytime in Settings → Apple ID →
-          Subscriptions.
+          through your Apple ID. {PRO_SUBSCRIPTION_CANCEL_HINT}
         </Text>
 
         {isPro ? (
@@ -194,7 +239,12 @@ export default function SettingsScreen() {
             {iapBusy ? (
               <ActivityIndicator color={c.white} />
             ) : (
-              <Text style={[styles.primaryButtonText, { color: c.white }]}>
+              <Text
+                style={[styles.primaryButtonText, { color: c.white }]}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+              >
                 {subscribeLabel}
               </Text>
             )}
@@ -217,14 +267,34 @@ export default function SettingsScreen() {
         </Pressable>
 
         {!isPro && (
+          <Pressable
+            style={({ pressed }) => [
+              styles.linkRow,
+              { opacity: pressed ? 0.7 : 1 },
+            ]}
+            onPress={handleRedeemCode}
+            disabled={iapBusy}
+            accessibilityRole="button"
+            accessibilityLabel="Redeem promo code"
+          >
+            <Text style={[styles.linkText, { color: c.accent }]}>
+              Have a promo code?
+            </Text>
+          </Pressable>
+        )}
+
+        {!isPro && (
           <Text style={[styles.legalDisclosure, { color: c.secondaryText }]}>
-            TechEase Pro — $4.99/month (or local equivalent). Auto-renews
-            monthly unless cancelled at least 24 hours before the end of the
-            current period. Manage or cancel in your Apple ID subscription
-            settings.{' '}
+            <Text style={{ fontWeight: '600', color: c.primaryText }}>
+              {PRO_SUBSCRIPTION_TITLE} (auto-renewing subscription).{' '}
+            </Text>
+            Length: {PRO_SUBSCRIPTION_LENGTH_LABEL}. Price:{' '}
+            {disclosurePriceLine} (Apple shows your localized price before
+            purchase). During each period: {PRO_SUBSCRIPTION_INCLUDES_EACH_PERIOD}{' '}
+            {PRO_SUBSCRIPTION_CANCEL_HINT}{' '}
             <Text
               style={{ color: c.accent }}
-              onPress={() => Linking.openURL('https://rasin972.github.io/techease-legal/privacy-policy')}
+              onPress={() => Linking.openURL('https://tech-ease.vercel.app/privacy')}
               accessibilityRole="link"
             >
               Privacy Policy
@@ -232,10 +302,10 @@ export default function SettingsScreen() {
             {'  ·  '}
             <Text
               style={{ color: c.accent }}
-              onPress={() => Linking.openURL('https://rasin972.github.io/techease-legal/terms-of-service')}
+              onPress={() => Linking.openURL('https://tech-ease.vercel.app/terms')}
               accessibilityRole="link"
             >
-              Terms of Use
+              Terms of Use (EULA)
             </Text>
           </Text>
         )}
@@ -287,7 +357,7 @@ export default function SettingsScreen() {
       <View style={[styles.card, { backgroundColor: c.surface }]}>
         <Pressable
           style={styles.row}
-          onPress={() => Linking.openURL('https://rasin972.github.io/techease-legal/privacy-policy')}
+          onPress={() => Linking.openURL('https://tech-ease.vercel.app/privacy')}
           accessibilityRole="link"
         >
           <Text style={[styles.rowText, { color: c.accent }]}>
@@ -298,7 +368,7 @@ export default function SettingsScreen() {
         <View style={[styles.separator, { backgroundColor: c.divider }]} />
         <Pressable
           style={styles.row}
-          onPress={() => Linking.openURL('https://rasin972.github.io/techease-legal/terms-of-service')}
+          onPress={() => Linking.openURL('https://tech-ease.vercel.app/terms')}
           accessibilityRole="link"
         >
           <Text style={[styles.rowText, { color: c.accent }]}>
@@ -318,7 +388,7 @@ export default function SettingsScreen() {
         accessibilityLabel="App version"
       >
         <Text style={[styles.version, { color: c.secondaryText }]}>
-          TechEase v1.0.0
+          TechEase v1.0.3
         </Text>
       </Pressable>
     </ScrollView>
@@ -380,6 +450,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: fontSizes.buttonLabel,
     fontWeight: '600',
+    textAlign: 'center',
   },
   secondaryButton: {
     minHeight: layout.buttonMinHeight,

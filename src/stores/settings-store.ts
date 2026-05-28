@@ -7,6 +7,8 @@ interface SettingsState {
   setOnboardingComplete: () => void;
   pendingSuggestion: string | null;
   setPendingSuggestion: (q: string | null) => void;
+  dailyTipsEnabled: boolean;
+  setDailyTipsEnabled: (enabled: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -14,8 +16,10 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       hasCompletedOnboarding: false,
       pendingSuggestion: null,
+      dailyTipsEnabled: false,
       setOnboardingComplete: () => set({ hasCompletedOnboarding: true }),
       setPendingSuggestion: (q) => set({ pendingSuggestion: q }),
+      setDailyTipsEnabled: (enabled) => set({ dailyTipsEnabled: enabled }),
     }),
     {
       name: 'techease-settings',
@@ -23,6 +27,7 @@ export const useSettingsStore = create<SettingsState>()(
       partialize: (state) => ({
         hasCompletedOnboarding: state.hasCompletedOnboarding,
         pendingSuggestion: state.pendingSuggestion,
+        dailyTipsEnabled: state.dailyTipsEnabled,
       }),
     },
   ),

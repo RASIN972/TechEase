@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useThemeColors } from '@/theme/use-theme';
 import { fontSizes, spacing, layout } from '@/theme/tokens';
 import { speakText, stopSpeaking, isSpeaking as checkSpeaking } from '@/services/tts-service';
+import { capture } from '@/services/analytics-service';
 
 interface Props {
   text: string;
@@ -25,6 +26,7 @@ export default function ReadAloudButton({ text }: Props) {
       await stopSpeaking();
       setSpeaking(false);
     } else {
+      capture('read_aloud_started');
       setSpeaking(true);
       await speakText(text);
       const interval = setInterval(async () => {

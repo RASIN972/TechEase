@@ -5,6 +5,8 @@
  */
 
 import { SYSTEM_PROMPT } from '@/services/system-prompt';
+import { captureAiGeneration } from '@/services/analytics-service';
+import { v4 as uuid } from '@/utils/uuid';
 
 const MAX_OUTPUT_TOKENS = 320;
 
@@ -43,6 +45,8 @@ async function askGoogleGemini(
   question: string,
   apiKey: string,
 ): Promise<string> {
+  const traceId = uuid();
+  const start = Date.now();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const body: GoogleGeminiRequest = {
@@ -63,20 +67,24 @@ async function askGoogleGemini(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => 'Unknown error');
+    captureAiGeneration({ traceId, model: GOOGLE_MODEL, provider: 'google', latencyMs: Date.now() - start, success: false, errorType: `HTTP_${res.status}` });
     throw new Error(`Gemini API error (${res.status}): ${errText}`);
   }
 
   const json: GoogleGeminiResponse = await res.json();
 
   if (json.error) {
+    captureAiGeneration({ traceId, model: GOOGLE_MODEL, provider: 'google', latencyMs: Date.now() - start, success: false, errorType: 'ApiError' });
     throw new Error(json.error.message);
   }
 
   const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) {
+    captureAiGeneration({ traceId, model: GOOGLE_MODEL, provider: 'google', latencyMs: Date.now() - start, success: false, errorType: 'EmptyResponse' });
     throw new Error('Could not read the answer. Please try again.');
   }
 
+  captureAiGeneration({ traceId, model: GOOGLE_MODEL, provider: 'google', latencyMs: Date.now() - start, success: true });
   return text;
 }
 
@@ -84,6 +92,8 @@ async function askOpenRouter(
   question: string,
   apiKey: string,
 ): Promise<string> {
+  const traceId = uuid();
+  const start = Date.now();
   const res = await fetch(OPENROUTER_URL, {
     method: 'POST',
     headers: {
@@ -104,20 +114,24 @@ async function askOpenRouter(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => 'Unknown error');
+    captureAiGeneration({ traceId, model: OPENROUTER_MODEL, provider: 'openrouter', latencyMs: Date.now() - start, success: false, errorType: `HTTP_${res.status}` });
     throw new Error(`OpenRouter error (${res.status}): ${errText}`);
   }
 
   const json: OpenRouterResponse = await res.json();
 
   if (json.error?.message) {
+    captureAiGeneration({ traceId, model: OPENROUTER_MODEL, provider: 'openrouter', latencyMs: Date.now() - start, success: false, errorType: 'ApiError' });
     throw new Error(json.error.message);
   }
 
   const text = json.choices?.[0]?.message?.content;
   if (!text) {
+    captureAiGeneration({ traceId, model: OPENROUTER_MODEL, provider: 'openrouter', latencyMs: Date.now() - start, success: false, errorType: 'EmptyResponse' });
     throw new Error('Could not read the answer. Please try again.');
   }
 
+  captureAiGeneration({ traceId, model: OPENROUTER_MODEL, provider: 'openrouter', latencyMs: Date.now() - start, success: true });
   return text;
 }
 
@@ -138,6 +152,13 @@ export async function askGemini(
 }
 
 function mockAnswer(question: string): string {
+  captureAiGeneration({
+    traceId: uuid(),
+    model: 'mock',
+    provider: 'mock',
+    latencyMs: 0,
+    success: true,
+  });
   return `### SUMMARY
 -> Open **Settings** -> pick the right section -> test one change
 

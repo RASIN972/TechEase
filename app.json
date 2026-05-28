@@ -2,7 +2,7 @@
   "expo": {
     "name": "TechEase",
     "slug": "TechEase",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -38,7 +38,8 @@
       ],
       "expo-font",
       "expo-iap",
-      "expo-build-properties"
+      "expo-build-properties",
+      "expo-localization"
     ],
     "extra": {
       "eas": {

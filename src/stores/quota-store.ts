@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { registerSuperProperties } from '@/services/analytics-service';
 
 /** Free tier: max questions per local calendar day (resets at local midnight). */
 export const FREE_DAILY_LIMIT = 2;
@@ -73,7 +74,10 @@ export const useQuotaStore = create<QuotaState>()(
         }
       },
 
-      setPro: (value) => set({ isPro: value }),
+      setPro: (value) => {
+        set({ isPro: value });
+        registerSuperProperties({ is_pro: value });
+      },
     }),
     {
       name: 'techease-quota',

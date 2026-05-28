@@ -8,7 +8,6 @@ module.exports = function (api) {
       [
         require.resolve('babel-plugin-module-resolver'),
         {
-          root: ['./'],
           alias: {
             '@': './src',
           },
